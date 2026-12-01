@@ -14,6 +14,12 @@ quede respaldada por simulación antes de imprimir metal: aerodinámica, consumo
 rigidez, fatiga, choque y deformación de impresión. Prioridad del usuario: **calidad de los
 resultados por encima del tiempo de cálculo.**
 
+El producto es **una sola aplicación de escritorio, Tisma**, con interfaz de CAD estándar
+que cualquier persona pueda usar, construida sobre el CAD open source SolidCraft. La IA
+(Claude Fable 5.2) es una ayuda **opcional** para diseñar y testear: sin ella, el programa
+funciona completo. El motor es genérico (plantillas de vehículo); la primera plantilla es
+el auto del usuario.
+
 ## 2. Objetivos, no-objetivos y anti-objetivos
 
 **Objetivos**
@@ -26,11 +32,8 @@ resultados por encima del tiempo de cálculo.**
 - Cada herramienta validada contra un caso de referencia conocido antes de confiar en ella.
 
 **No-objetivos (v1)**
-- Aviones u otros vehículos. El núcleo se diseña sin suponer "auto" donde no hace falta,
-  pero v1 solo modela este auto. *(Mi decisión: el usuario mencionó "autos, aviones, etc.";
-  el objetivo concreto es el auto.)*
-- Interfaz gráfica propia: se usa línea de comandos + informes HTML + ParaView/FreeCAD
-  para ver modelos y resultados.
+- Plantillas de aviones u otros vehículos. El motor es genérico (plantillas de vehículo),
+  pero v1 solo trae la plantilla de este auto. *(Mi decisión.)*
 - Homologación o certificación: el programa orienta el diseño, no certifica.
 - Dinámica vehicular detallada (suspensión multibody) — fase posterior.
 - Modelos de ocupante (dummies) — v1 mide pulso de aceleración e intrusión.
@@ -40,6 +43,8 @@ resultados por encima del tiempo de cálculo.**
 - Números sin validar presentados como verdad: todo resultado indica su nivel de confianza
   y los supuestos usados.
 - Un flujo que solo entiende quien lo escribió: cada etapa documentada y ejecutable sola.
+- Que la IA sea obligatoria, o que pueda saltarse metas o márgenes de seguridad.
+- Usar la marca, el logo o los íconos de SolidCraft (licencia de marca aparte).
 - Copiar la forma exacta del XL1: la carrocería es original, inspirada en su concepto.
 
 ## 3. Datos y restricciones conocidas del vehículo
@@ -71,7 +76,32 @@ pesado UE (L7e): máx. 90 km/h y ~450 kg sin batería.
    calidad. *(Nota: el modelo de consumo/autonomía en Python del §5.9 se mantiene porque es
    barato y no compromete calidad.)*
 
+**Interfaz** (decisiones del usuario, en orden): aplicación web local → FreeCAD →
+**SolidCraft como base de una app propia** (elegido: más moderno). Para usar SolidCraft se
+consideró (1) construir sobre sus módulos siguiendo sus actualizaciones y (2) un fork
+independiente; **elegida la 1**, para recibir sus mejoras (p. ej. superficies) sin mantener
+un CAD entero.
+
+**IA** (elegido por el usuario): agente administrado por Anthropic (Managed Agents) con
+Claude Fable 5.2, frente a un agente propio sobre la API o usar Claude Code por fuera.
+
 ## 5. Arquitectura
+
+### 5.0 Vista general del producto
+```
+┌──────────── Aplicación Tisma (Rust, sobre módulos de SolidCraft) ───────────┐
+│ CAD: bocetos, sólidos, árbol de operaciones, vista 3D (de SolidCraft)        │
+│ + Paneles Tisma: Forma → Aero → Chasis WAAM → Choque → Fatiga → Informe,     │
+│   semáforo de metas, visor de resultados (presiones, deformación, tensiones)│
+│ + Panel opcional Fable 5.2 (agente administrado; mismas acciones vía MCP)    │
+└───────────────────────────────┬──────────────────────────────────────────────┘
+                                │ STEP + órdenes de cálculo (API local)
+                ┌───────────────▼────────────────┐
+                │ Motor Tisma (Python): todo §5.1–5.15 │
+                └──────────────────────────────────┘
+```
+El motor (lo que sigue) es independiente de la interfaz: se usa desde la app, desde
+línea de comandos o desde un servidor.
 
 Paquete Python `tisma` que orquesta herramientas externas. Cada etapa: lee parámetros +
 salidas de etapas previas, escribe sus resultados en una carpeta propia, y se cachea por
@@ -206,11 +236,80 @@ Programa de durabilidad sintético por bloques construido desde los casos de car
 (número de eventos por cada 1000 km de cada tipo: baches, frenadas, curvas), con regla de
 Miner. Se deja el formato abierto a importar historias medidas más adelante.
 
+### 5.16 Aplicación Tisma sobre SolidCraft
+Hallazgos de la revisión del código de SolidCraft (versión 0.53, 2026-12-01):
+- Espacio de trabajo Rust de 43 módulos bien separados (núcleo geométrico propio
+  "SolidCore", interfaz del núcleo, vista 3D, kit de interfaz, disposición de paneles,
+  intercambio de formatos, servidor MCP), por lo que es viable construir otra app sobre
+  ellos. No están publicados en crates.io: se dependerá de ellos por git, fijando versión.
+- Cliente Python oficial para manejar SolidCraft (útil para que el motor y Fable generen
+  geometría) y servidor MCP.
+- **Cómo se reutiliza (corregido tras revisión):** la interfaz CAD de SolidCraft vive casi
+  entera en un módulo (`ui-egui`). Construir "sobre sus módulos" significa en la práctica
+  **reutilizar ese módulo y la estructura de su app**, añadiendo los paneles Tisma, y
+  sincronizar con el proyecto original de forma regular (es 0.x y publica a diario, así que
+  habrá cambios que adaptar). Se fija como origen `tangency-labs/solidcraft`. *(Mi decisión.)*
+- SolidCraft 0.53 ya tiene paneles y espacios de trabajo para complementos (WASM aislado,
+  sin red ni procesos), pero un complemento no podría hablar con el motor ni llevar marca
+  propia, así que no cumple "una sola app Tisma". Se descarta como vía principal.
+- **Limitación actual:** superficies avanzadas en desarrollo (6 de 14 piezas). Por eso la carrocería aerodinámica la **genera el motor**
+  de forma paramétrica (§5.2) y se abre en la app para ajustes.
+- Lo que haga falta en el núcleo de SolidCraft se propone al proyecto original en vez de
+  modificarlo localmente; los cambios locales se mantienen mínimos y aislados.
+- Licencias: código MIT/Apache-2.0; **nombre, logo, ícono de app y los íconos de interfaz
+  marcados en ATTRIBUTION.md son marca de SolidCraft** → Tisma usa su propia marca e
+  íconos propios donde corresponda.
+- La app habla con el motor por una API local (lanzar etapas, seguir progreso, leer
+  resultados); el visor de resultados muestra mallas con campos (presión, tensión,
+  deformación) y animaciones de choque.
+
+### 5.17 IA opcional: Claude Fable 5.2
+- **Agente administrado por Anthropic (Managed Agents, beta)** con `claude-fable-5-2`.
+  El usuario lo activa con su propia cuenta/clave; sin ella el panel no aparece.
+- Herramientas del agente = las mismas acciones de la app: leer/editar parámetros,
+  modelar vía MCP de SolidCraft, lanzar etapas del motor, leer resúmenes de resultados.
+  Las simulaciones largas corren en la máquina del usuario; el agente espera su resultado.
+- **Diseño:** el usuario pide un objetivo ("bajar el Cd 5 % sin perder rigidez"); el agente
+  propone variantes, las simula y reporta.
+- **Testeo:** el agente revisa resultados como un ingeniero escéptico (convergencia de
+  malla, energía de hourglass y balance de energía en choque, coherencia entre etapas,
+  confianza del material) y escribe un informe de dudas.
+- **Límites:** no puede cambiar metas, factores de seguridad ni la biblioteca de
+  materiales sin aprobación explícita; todo cambio pasa la misma verificación y queda
+  registrado; la decisión de imprimir es siempre humana.
+- **Costo:** Fable 5.2 cuesta US$8 / US$40 por millón de tokens (entrada/salida); el
+  agente recibe resúmenes, nunca archivos de simulación completos. Se activa el respaldo
+  automático del servidor ante rechazos (`fallbacks`), como recomienda Anthropic.
+
+### 5.18 Fuente de verdad de la geometría *(mi decisión)*
+- Los **parámetros** (`vehiculo.yaml`) son la fuente de verdad. El motor genera la
+  carrocería base (CadQuery/OpenCASCADE, maduro para superficies tipo loft) y la app la
+  importa como "cuerpo base".
+- Los parámetros se editan en un panel de la app. Las ediciones libres en el CAD se guardan
+  como una **versión manual** del cuerpo; si cambian los parámetros, la app la marca como
+  desactualizada (como el chasis en §5.13) y nunca la sobrescribe en silencio.
+- La caché de etapas usa el hash del cuerpo realmente usado (base o manual).
+
+### 5.19 Cómo alcanza el agente las herramientas locales *(mi decisión)*
+- El motor Tisma corre como **servicio local** (siempre activo mientras haya trabajos).
+  Las herramientas del agente administrado son herramientas propias ("custom tools") que
+  ese servicio ejecuta y responde; así el agente puede esperar simulaciones de horas sin
+  que la ventana de la app deba quedar abierta.
+- Para modelar, el servicio reenvía al MCP de SolidCraft dentro de la app (solo con la app
+  abierta).
+- **Privacidad:** Fable 5.2 exige retención de datos de 30 días en Anthropic; al activar la
+  IA, la app avisa que los resúmenes del vehículo que vea el agente se envían a Anthropic.
+
 ## 6. Ejecución y entorno
 - Todas las herramientas empaquetadas en un **contenedor Docker** con versiones fijas,
   para correr igual en el PC del usuario o en un servidor en la nube.
-- Línea de comandos: `tisma run <etapa>`, `tisma run all`, `tisma report`.
+- Interfaz principal: la app Tisma (Windows, macOS, Linux). También línea de comandos:
+  `tisma run <etapa>`, `tisma run all`, `tisma report`.
 - Cálculo en paralelo (MPI) donde las herramientas lo soportan.
+- *(Mi decisión:)* v1 corre el motor **localmente**: nativo en Linux, WSL2 en Windows,
+  Docker en macOS (en Apple Silicon los solvers x86 van emulados o compilados para ARM).
+  La API del motor se diseña para poder usarse en remoto más adelante (autenticación y
+  envío de mallas grandes), pero el motor remoto no entra en v1.
 - *(Mi decisión: el hardware del usuario es desconocido; se diseña para una estación Linux
   de ≥16 núcleos y ≥64 GB RAM o equivalente en la nube, y corre más lento en menos.)*
 
@@ -223,6 +322,10 @@ Miner. Se deja el formato abierto a importar historias medidas más adelante.
 - Orden de construcción, siempre que la validación de cada herramienta preceda a su uso.
 
 ## 8. Decisiones pendientes (del vehículo, no bloquean el programa)
+- Nombre comercial y marca de la app (por ahora "Tisma").
+- **Distribución** (uso propio vs. público): define si hay que redibujar ~526 íconos de
+  interfaz con licencia de marca de SolidCraft o pedir permiso, instaladores por sistema
+  y cumplimiento de licencias GPL de los solvers incluidos.
 - Método de unión de los segmentos (soldado / atornillado / mixto).
 - País y categoría legal (cuadriciclo L7e vs auto completo).
 - Material final del chasis (el programa compara).
