@@ -49,7 +49,8 @@ resultados por encima del tiempo de cálculo.**
 | Propulsión | 100 % eléctrica | usuario |
 | Motor | 14 kW continuo, 20 kW pico | usuario |
 | Batería | LiFePO4, 10 kWh, 96 kg (batería "M2") | usuario |
-| Chasis | completo impreso por WAAM, en segmentos unidos | usuario + mi propuesta de segmentar |
+| Chasis | completo impreso por WAAM, **incluidas las zonas de deformación** (sin cajas de impacto convencionales), en segmentos unidos | usuario + mi propuesta de segmentar |
+| Unión de segmentos | **pendiente**; parámetro por unión (soldada / atornillada); por defecto soldada | pendiente |
 | Habitáculo | más grande y cómodo que el XL1, asientos normales | usuario |
 | Material chasis | **parámetro**; se evalúa acero (ER70S-6) vs aluminio (ER5356) | mi propuesta |
 | Volumen de la celda WAAM | **parámetro** (define la segmentación) | pendiente |
@@ -147,6 +148,18 @@ anclajes de suspensión, cinturones y asientos.
 - **Distorsión de impresión** (CalculiX térmico-mecánico, método de deformación inherente):
   deformación y tensiones residuales por segmento; opcionalmente se pasan a fatiga/choque.
 
+- **Absorción de energía por metal WAAM (riesgo principal).** Como las zonas de
+  deformación también son impresas, el modelo de plasticidad y **rotura** del material
+  WAAM (anisotrópico, sensible a defectos) decide la validez del choque. Se exige:
+  validar el modelo de rotura contra ensayos publicados de tubos/estructuras WAAM
+  aplastados; estudio de sensibilidad (correr cada choque con propiedades nominales y
+  reducidas); y marcar como "confianza baja" todo resultado de choque hasta tener ensayos
+  propios. El diseño admite añadir cajas de impacto convencionales más adelante sin
+  rehacer el flujo.
+- **Uniones**: cada unión entre segmentos se modela según su tipo en `vehiculo.yaml`
+  (soldada: material de zona afectada por el calor y clase de fatiga de soldadura;
+  atornillada: conectores con precarga y modo de fallo propio).
+
 ### 5.9 Energía y desempeño — Python
 Consumo en ciclos (WLTP clase adecuada, ciclo urbano, autopista a 90/110 km/h),
 autonomía, velocidad máxima continua y pico, aceleración, usando CdA del §5.3, masa
@@ -210,6 +223,7 @@ Miner. Se deja el formato abierto a importar historias medidas más adelante.
 - Orden de construcción, siempre que la validación de cada herramienta preceda a su uso.
 
 ## 8. Decisiones pendientes (del vehículo, no bloquean el programa)
+- Método de unión de los segmentos (soldado / atornillado / mixto).
 - País y categoría legal (cuadriciclo L7e vs auto completo).
 - Material final del chasis (el programa compara).
 - Volumen de la celda WAAM.
