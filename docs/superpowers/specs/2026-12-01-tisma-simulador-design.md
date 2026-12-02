@@ -32,8 +32,8 @@ el auto del usuario.
 - Cada herramienta validada contra un caso de referencia conocido antes de confiar en ella.
 
 **No-objetivos (v1)**
-- Plantillas de aviones u otros vehículos. El motor es genérico (plantillas de vehículo),
-  pero v1 solo trae la plantilla de este auto. *(Mi decisión.)*
+- Aviones y vehículos no terrestres (más adelante). El alcance es **vehículos terrestres
+  de todo tipo**; la primera plantilla es el auto del usuario y las demás llegan por fases.
 - Homologación o certificación: el programa orienta el diseño, no certifica.
 - Dinámica vehicular detallada (suspensión multibody) — fase posterior.
 - Modelos de ocupante (dummies) — v1 mide pulso de aceleración e intrusión.
@@ -299,6 +299,18 @@ Hallazgos de la revisión del código de SolidCraft (versión 0.53, 2026-12-01):
   abierta).
 - **Privacidad:** Fable 5.2 exige retención de datos de 30 días en Anthropic; al activar la
   IA, la app avisa que los resúmenes del vehículo que vea el agente se envían a Anthropic.
+
+### 5.20 Plantillas de vehículo (alcance genérico, pedido del usuario)
+El usuario quiere diseñar "desde un kart hasta un F1, un auto, una camioneta o lo que sea",
+empezando por vehículos terrestres. Cada plantilla define tipo de chasis, materiales, casos
+de carga, escenarios de choque y metas propias; el motor no supone nada de un tipo concreto.
+Orden *(mi propuesta)*:
+1. Auto liviano eléctrico tipo XL1, chasis WAAM (la del usuario).
+2. Kart: chasis tubular modelado con vigas; su flexión hace de suspensión.
+3. Camioneta: chasis de largueros, carga útil, remolque, torsión, vuelco.
+4. Monoplaza tipo F1/sport: monocasco de fibra de carbono (modelo de material compuesto
+   y su rotura en choque) y aerodinámica con carga vertical y efecto suelo.
+Tipos de chasis que el motor debe soportar: monocasco/WAAM, tubular, largueros, compuesto.
 
 ## 6. Ejecución y entorno
 - Todas las herramientas empaquetadas en un **contenedor Docker** con versiones fijas,
