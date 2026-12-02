@@ -1,6 +1,26 @@
 # Tisma — Simulador de aerodinámica, estructura y choque (diseño)
 
-Fecha: 2026-12-01 · Estado: borrador para aprobación
+Fecha: 2026-12-01 · Estado: **aprobado por el usuario (2026-12-02)** como proyectos A y B
+
+## 0. Visión completa y división en proyectos
+Visión del usuario: **Tisma CAE**, un CAD + simulación muy completo, desde el diseño y la
+simulación detallada de un motor hasta el auto completo; app libre, biblioteca pública para
+usar, compartir y derivar diseños, desarrollo abierto y colaborativo; negocio = cálculo en
+la nube (el motor local sigue siendo libre y gratuito).
+
+Se divide en proyectos independientes, en este orden (acordado con el usuario):
+
+| # | Proyecto | Documento |
+|---|---|---|
+| A | Motor de simulación + plantillas de vehículo | este documento |
+| B | App Tisma sobre SolidCraft + Fable opcional | este documento (§5.0, 5.16–5.19) |
+| C | Nube de cálculo de pago + biblioteca pública | por diseñar |
+| D | Tren motriz detallado (eléctrico, batería, combustión) | por diseñar |
+| E | Dinámica vehicular, NVH, otros vehículos | por diseñar |
+
+Implicaciones ya conocidas para C: motor remoto con cuentas, cola, cobro y transmisión de
+resultados; publicar las modificaciones de OpenRadioss (AGPL); distribución pública con
+marca e íconos propios.
 
 ## 1. Intención
 
