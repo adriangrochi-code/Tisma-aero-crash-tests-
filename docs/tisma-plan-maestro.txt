@@ -1,0 +1,290 @@
+=====================================================================
+ TISMA CAE — PLAN MAESTRO (proyectos A a E)
+ Versión: 2026-12-02
+ Documentos fuente en este repositorio:
+   - Diseño aprobado (A y B): docs/superpowers/specs/2026-12-01-tisma-simulador-design.md
+   - Plan fase 1 de A:        docs/superpowers/plans/2026-12-02-proyecto-a-fase-1-base.md
+=====================================================================
+
+---------------------------------------------------------------------
+1. VISIÓN
+---------------------------------------------------------------------
+Tisma CAE es un CAD + simulación muy completo, basado en herramientas
+open source, para diseñar vehículos terrestres de todo tipo (kart, F1,
+auto, camioneta, ...): desde el diseño y la simulación detallada de un
+motor hasta el vehículo completo (aerodinámica, estructura, choque,
+fatiga, fabricación).
+
+Modelo:
+  - App libre y gratuita, de distribución pública.
+  - Biblioteca pública para usar, compartir y derivar diseños.
+  - Desarrollo de Tisma abierto y colaborativo (código libre).
+  - Negocio: cálculo en la nube de pago por uso. El motor local sigue
+    siendo libre y gratuito; la nube se vende por velocidad y comodidad.
+  - IA opcional (Claude Fable 5.2) para diseñar y testear; sin IA el
+    programa funciona completo.
+
+Primer caso de uso (plantilla 1): auto eléctrico inspirado en la idea y
+estética del VW XL1 (diseño original, sin copiar), algo más grande y
+cómodo, asientos normales, manejable en la calle, con el CHASIS COMPLETO
+IMPRESO POR WAAM (Wire Arc Additive Manufacturing), incluidas las zonas
+de deformación.
+
+Prioridad del usuario: calidad de resultados por encima del tiempo de
+cálculo.
+
+---------------------------------------------------------------------
+2. DATOS DEL VEHÍCULO 1 (XL1 eléctrico WAAM)
+---------------------------------------------------------------------
+  Propulsión ........ 100 % eléctrica
+  Motor ............. 14 kW continuo, 20 kW pico
+  Batería ........... LiFePO4 (batería "M2"), 10 kWh, 96 kg
+  Chasis ............ todo WAAM, en segmentos unidos; incluye zonas
+                      de deformación (sin cajas de impacto convencionales)
+  Habitáculo ........ más grande que el XL1, 2 asientos normales
+                      (propuesta: lado a lado)
+  Material .......... parámetro: acero ER70S-6 vs aluminio ER5356
+                      (el programa compara)
+
+Estimaciones preliminares (CdA 0,285 m², 600 kg, Crr 0,008):
+  - Potencia a 90 km/h: ~3,85 kW en rueda
+  - Consumo a 90 km/h: ~5 kWh/100 km
+  - Autonomía a 90 km/h: ~189 km
+  - Velocidad máx. continua: ~143 km/h; pico: ~163 km/h
+  - El peso del chasis WAAM es la variable crítica.
+
+Pendientes del vehículo:
+  - País y categoría legal (cuadriciclo L7e UE: máx. 15 kW continuos,
+    90 km/h, ~450 kg sin batería; vs. auto completo M1/artesanal)
+  - Unión de segmentos (soldada / atornillada / mixta; por defecto soldada)
+  - Volumen de la celda WAAM
+  - Medidas y formato de la batería M2
+  - Disposición final de asientos
+
+---------------------------------------------------------------------
+3. DIVISIÓN EN PROYECTOS Y ORDEN ACORDADO
+---------------------------------------------------------------------
+  A  Motor de simulación + plantillas de vehículo ....... DISEÑADO, APROBADO
+  B  App Tisma sobre SolidCraft + Fable opcional ........ DISEÑADO, APROBADO
+  C  Nube de cálculo de pago + biblioteca pública ....... POR DISEÑAR
+  D  Tren motriz detallado (eléctrico, batería, combustión) POR DISEÑAR
+  E  Dinámica vehicular, NVH, otros vehículos .......... POR DISEÑAR
+
+Cada proyecto es útil por sí solo y se construye sobre el anterior.
+
+---------------------------------------------------------------------
+4. PROYECTO A — MOTOR DE SIMULACIÓN (aprobado)
+---------------------------------------------------------------------
+Arquitectura: paquete Python "tisma" que orquesta herramientas open
+source. Etapas cacheadas por hash de entradas. Fuente de verdad: un
+archivo de parámetros por vehículo (vehicle.yaml, plantillas en
+templates/).
+
+Flujo:
+  parámetros -> geometría -> aerodinámica -> casos de carga
+  -> optimización topológica -> reglas WAAM + segmentación
+  -> chasis -> verificación (rigidez, fatiga, choque, distorsión de
+  impresión, energía) -> informe HTML con semáforo
+
+Herramientas:
+  Geometría ........... CadQuery (OpenCASCADE)
+  Aerodinámica ........ OpenFOAM (snappyHexMesh, simpleFoam, k-ω SST,
+                        suelo móvil, ruedas rotantes, yaw 0/5/10°)
+  Estructura/fatiga ... CalculiX + BESO (optimización topológica)
+  Choque .............. OpenRadioss
+  Distorsión WAAM ..... CalculiX térmico-mecánico (deformación inherente)
+  Energía ............. modelo propio en Python
+  Visualización ....... ParaView + informes HTML
+  Entorno ............. Docker con versiones fijas; `tisma doctor`
+
+Materiales WAAM: anisotrópicos, factores por porosidad/defectos, curvas
+S-N de superficie bruta, Johnson-Cook para choque. Valores de literatura
+con referencia, marcados "a validar"; reemplazables por probetas propias.
+Si falta un dato: factor conservador + "confianza baja". Nunca catálogo
+en silencio.
+
+Escenarios de choque (no atados a norma): frontal total 50 km/h, offset
+40 % 56 km/h, poste lateral 32 km/h, barrera lateral 50 km/h,
+aplastamiento de techo, vuelco. Criterios: intrusión en supervivencia,
+INTRUSIÓN EN BATERÍA, pulso de aceleración, energía, rotura.
+Riesgo principal: absorción de energía por metal WAAM (modelo de rotura).
+
+Metas por defecto (editables):
+  - Rigidez torsional ≥ 12 kN·m/°
+  - Intrusión en batería 0 mm, margen ≥ 20 mm
+  - Pulso medio frontal ≤ 30 g
+  - Fatiga 200 000 km al 97,5 %
+  - Autonomía ≥ 150 km a 90 km/h
+Optimizador: mínima masa sujeta a rigidez y tensión admisible.
+
+Validación de herramientas (como pruebas automáticas): cuerpo de Ahmed
+(CFD), viga MBB/voladizo (topología), tubo de aplastamiento (choque),
+casos analíticos (FEA).
+
+Plantillas (orden): 1) XL1 WAAM, 2) kart tubular, 3) camioneta de
+largueros, 4) monoplaza F1/sport en fibra de carbono (compuestos,
+efecto suelo). Tipos de chasis: waam_monocoque, tubular, ladder,
+composite_monocoque.
+
+Fases de A:
+  F1 Base (plan listo) | F2 Aero + energía | F3 Estructura |
+  F4 Choque | F5 Distorsión de impresión
+
+---------------------------------------------------------------------
+5. PROYECTO B — APP TISMA (aprobado)
+---------------------------------------------------------------------
+- Una sola app de escritorio con interfaz CAD estándar, construida sobre
+  SolidCraft (CAD open source en Rust, v0.53, MIT/Apache-2.0, origen
+  tangency-labs/solidcraft).
+- Se reutiliza su módulo de interfaz (ui-egui) y la estructura de su app,
+  añadiendo paneles Tisma: Forma -> Aero -> Chasis WAAM -> Choque ->
+  Fatiga -> Informe, semáforo de metas, visor de resultados.
+- Sincronización regular con SolidCraft (0.x, publica a diario);
+  mejoras al núcleo se proponen al proyecto original.
+- Marca e íconos PROPIOS: el nombre, logo, ícono e ~526 íconos de
+  interfaz de SolidCraft tienen licencia de marca aparte.
+- La carrocería la genera el motor (SolidCraft aún tiene superficies
+  limitadas). Ediciones manuales = "versión manual", marcada como
+  desactualizada si cambian los parámetros.
+- El motor corre como servicio local; la app le habla por API local.
+- Fable 5.2 opcional como agente administrado (Managed Agents, beta):
+  * Diseño: propone variantes, simula, informa.
+  * Testeo: revisa convergencia, energía de hourglass, coherencia,
+    confianza del material.
+  * Límites: no cambia metas, factores de seguridad ni materiales sin
+    aprobación; todo queda registrado; la decisión de imprimir es humana.
+  * Costo: US$8 / US$40 por millón de tokens; recibe resúmenes, no
+    archivos completos.
+  * Privacidad: Fable exige retención de datos de 30 días en Anthropic;
+    la app lo avisa al activar la IA.
+
+---------------------------------------------------------------------
+6. PROYECTO C — NUBE + BIBLIOTECA PÚBLICA (por diseñar)
+---------------------------------------------------------------------
+Ya decidido:
+  - Cálculo en la nube de pago por uso; motor local gratuito.
+  - Biblioteca pública: usar, compartir y DERIVAR diseños (modelo tipo
+    GitHub/biblioteca de modelos). Edición simultánea en vivo NO
+    confirmada (mucho más difícil).
+  - Desarrollo de Tisma abierto y colaborativo.
+Implicaciones conocidas:
+  - Motor remoto: cuentas, cola de trabajos, cobro, subida segura de
+    geometría, transmisión de mallas y animaciones grandes.
+  - OpenRadioss es AGPL: publicar sus modificaciones si se ofrece
+    como servicio. OpenFOAM y CalculiX: GPL.
+Preguntas abiertas:
+  - ¿Edición colaborativa en vivo o solo compartir/derivar?
+  - Licencia de los diseños publicados (¿CC-BY-SA, abierta, elegible?)
+  - Precios: por hora de cálculo, créditos, planes para universidades
+  - Proveedor de nube y regiones; privacidad de diseños no públicos
+  - Moderación y responsabilidad (diseños inseguros publicados)
+
+---------------------------------------------------------------------
+7. PROYECTO D — TREN MOTRIZ DETALLADO (por diseñar)
+---------------------------------------------------------------------
+Objetivo: diseñar y simular motores a detalle e integrarlos al vehículo.
+Dominios y herramientas candidatas:
+  - Motor eléctrico: electromagnetismo, térmica, eficiencia (Elmer FEM)
+  - Batería: celdas, módulos, térmica, seguridad en choque
+  - Combustión: flujo y combustión (OpenFOAM, Cantera), ciclo 1D,
+    mecanismo biela-manivela
+Preguntas abiertas: ¿eléctrico primero? ¿nivel de detalle (diseño de
+bobinados, imanes) o selección/integración? ¿combustión en v1?
+
+---------------------------------------------------------------------
+8. PROYECTO E — DINÁMICA Y MÁS (por diseñar)
+---------------------------------------------------------------------
+  - Dinámica vehicular: suspensión, tren motriz en movimiento, pista
+    (Project Chrono)
+  - NVH (vibraciones y ruido)
+  - Otros vehículos (aviones y no terrestres) más adelante
+
+---------------------------------------------------------------------
+9. ESTIMACIÓN DE TIEMPO (solo construcción, sin validación)
+---------------------------------------------------------------------
+  A-F1 Base ............................ 1,5–2 meses
+  A-F2 Aerodinámica y energía .......... 1–1,5
+  A-F3 Estructura ...................... 2–2,5
+  A-F4 Choque .......................... 1,5–2,5
+  A-F5 Distorsión ...................... 0,5–1
+     Subtotal simulador XL1 ............ ~6,5–9,5 meses
+  B  App sobre SolidCraft .............. 4–6
+  B  Fable opcional .................... 1–1,5
+  Plantillas (kart, camioneta, F1) ..... 3–5
+  Distribución pública ................. 2–3
+     TOTAL ............................. ~17–25 meses (1 persona + IA)
+  Con sesiones de Claude programando y el usuario revisando: ~8–14 meses
+  Equipo de 3–4 personas: ~8–12 meses
+  C, D y E: sin estimar (por diseñar).
+  La validación (calibración, estudios de malla, ensayos) va aparte y es
+  imprescindible antes de imprimir un chasis real.
+
+---------------------------------------------------------------------
+10. MERCADO Y NEGOCIO (resumen)
+---------------------------------------------------------------------
+  - Mercado CAE: ~US$12–13 mil millones (2025), +8–13 % anual.
+  - Competencia: Ansys/Synopsys, Siemens Simcenter, Altair, Dassault
+    SIMULIA, LS-DYNA; licencias de miles a decenas de miles US$/año.
+  - Clientes: equipos universitarios (Formula Student, Shell
+    Eco-marathon), constructores artesanales y de karts, pymes de
+    vehículos eléctricos, talleres de fabricación aditiva/WAAM,
+    universidades.
+  - Ingresos: cálculo en nube; opcionales: biblioteca de materiales
+    calibrada, plantillas avanzadas, IA por suscripción, servicios.
+  - Riesgos: la validación es lo que se vende; responsabilidad legal
+    (orienta, no certifica); dependencia de SolidCraft; licencias GPL/AGPL.
+
+---------------------------------------------------------------------
+11. REGLAS GLOBALES DEL PROYECTO
+---------------------------------------------------------------------
+  - Motor genérico: nada específico de un vehículo fuera de plantillas.
+  - Código e identificadores en inglés; textos de usuario en español.
+  - Unidades SI.
+  - Todo resultado lleva confianza y supuestos; nunca valores de
+    catálogo en silencio.
+  - Reproducibilidad: versiones fijadas y registradas en cada corrida.
+  - La IA nunca cambia metas ni márgenes de seguridad sin aprobación.
+  - El programa orienta el diseño; no certifica ni homologa.
+  - Sin marca ni íconos de SolidCraft.
+
+=====================================================================
+ PROMPT IDEAL PARA CONTINUAR (copiar y pegar en Claude Code local)
+=====================================================================
+
+Eres mi socio de ingeniería para Tisma CAE, un CAD + simulación open
+source para diseñar vehículos terrestres, con app libre, biblioteca
+pública colaborativa y cálculo en la nube de pago.
+
+Contexto (léelo entero antes de responder):
+  - docs/tisma-plan-maestro.txt  (visión y estado de los proyectos A–E)
+  - docs/superpowers/specs/2026-12-01-tisma-simulador-design.md
+    (diseño aprobado de A y B)
+  - docs/superpowers/plans/2026-12-02-proyecto-a-fase-1-base.md
+    (plan de la fase 1 de A)
+  - CLAUDE.md, si ya existe
+
+Qué quiero ahora: [ELIGE UNA]
+  (1) Ejecutar el plan de la fase 1 del proyecto A, tarea por tarea,
+      con pruebas primero, revisión independiente de cada tarea y
+      commits frecuentes. Al terminar, muéstrame `tisma doctor` y el
+      informe HTML de la plantilla XL1.
+  (2) Diseñar conmigo el proyecto [C / D / E]: primero entiende qué
+      quiero y por qué, una pregunta a la vez; luego proponme 2–3
+      enfoques con sus costos y tu recomendación; después escribe el
+      documento de diseño en docs/superpowers/specs/ y pásalo por un
+      revisor independiente antes de dármelo.
+  (3) Escribir el plan de la siguiente fase del proyecto A (fase [2/3/4/5])
+      a partir del diseño aprobado.
+
+Cómo trabajar conmigo:
+  - Respóndeme en español, claro y sin jerga innecesaria.
+  - Respeta las reglas globales del plan maestro (sección 11).
+  - No reabras decisiones ya tomadas salvo que encuentres un problema
+    real; si lo encuentras, explícamelo con evidencia y una propuesta.
+  - Cuando decidas algo por tu cuenta, dilo en una línea para que pueda
+    corregirlo.
+  - Sé honesto con riesgos, costos y tiempos; no exageres resultados.
+  - No cambies metas, márgenes de seguridad ni datos de materiales sin
+    mi aprobación.
+  - Actualiza docs/tisma-plan-maestro.txt cuando cambie el estado de
+    un proyecto o se tome una decisión importante.
